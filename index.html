@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VERIFIQ — Análise de Sinais de Desinformação</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #E7E1D0;
+    --paper-dark: #DBD2BC;
+    --paper-shadow: #c9bfa4;
+    --ink: #221F1A;
+    --ink-soft: #5B5548;
+    --rule: #B3A98F;
+    --stamp-red: #9C2B24;
+    --stamp-red-soft: rgba(156,43,36,0.12);
+    --stamp-green: #3B5940;
+    --stamp-green-soft: rgba(59,89,64,0.12);
+    --stamp-amber: #A8741F;
+    --stamp-amber-soft: rgba(168,116,31,0.14);
+    --mark-caps: rgba(168,116,31,0.28);
+    --mark-trigger: rgba(156,43,36,0.22);
+    --mark-good: rgba(59,89,64,0.22);
+  }
+
+  *{box-sizing:border-box;}
+
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(0,0,0,0.03), transparent 60%),
+      var(--paper);
+    color:var(--ink);
+    font-family:'Source Serif 4', serif;
+    min-height:100vh;
+    padding:0 0 80px 0;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
+  }
+
+  /* ===== Top case-file tab bar ===== */
+  .case-bar{
+    background:var(--ink);
+    color:var(--paper);
+    padding:10px 24px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.08em;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:6px;
+  }
+  .case-bar span.dim{opacity:0.55;}
+
+  /* ===== Header ===== */
+  header{
+    max-width:760px;
+    margin:0 auto;
+    padding:48px 24px 20px;
+    text-align:left;
+    border-bottom:2px solid var(--ink);
+  }
+  .brand-row{
+    display:flex;
+    align-items:baseline;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+  h1{
+    font-family:'Special Elite', monospace;
+    font-size:clamp(2.1rem, 6vw, 3rem);
+    letter-spacing:0.02em;
+    margin:0;
+    color:var(--ink);
+  }
+  .stamp-mini{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    border:1.5px solid var(--stamp-red);
+    color:var(--stamp-red);
+    padding:2px 8px;
+    border-radius:2px;
+    letter-spacing:0.1em;
+    transform:rotate(-3deg);
+    white-space:nowrap;
+  }
+  .subtitle{
+    font-size:1.05rem;
+    color:var(--ink-soft);
+    margin:10px 0 22px;
+    max-width:56ch;
+    line-height:1.5;
+  }
+
+  /* ===== Main layout ===== */
+  main{
+    max-width:760px;
+    margin:0 auto;
+    padding:0 24px;
+  }
+
+  .sheet{
+    background:var(--paper-dark);
+    border:1px solid var(--rule);
+    box-shadow: 0 1px 0 var(--paper-shadow), 0 10px 24px -18px rgba(0,0,0,0.5);
+    padding:26px;
+    margin-top:26px;
+    position:relative;
+  }
+  .sheet::before{
+    content:"";
+    position:absolute;
+    top:0; bottom:0; left:52px;
+    width:1px;
+    background:rgba(156,43,36,0.35);
+    pointer-events:none;
+  }
+
+  label.field-label{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:10px;
+  }
+
+  textarea{
+    width:100%;
+    min-height:180px;
+    background:transparent;
+    border:none;
+    border-left:52px solid transparent; /* keep clear of red rule visually via padding instead */
+    padding:2px 6px 2px 0;
+    margin-left:0;
+    font-family:'Source Serif 4', serif;
+    font-size:1.05rem;
+    line-height:1.7;
+    color:var(--ink);
+    resize:vertical;
+    outline:none;
+  }
+  textarea{ padding-left:64px; border-left:none; }
+  textarea::placeholder{ color:#9c9482; font-style:italic; }
+  textarea:focus{ background:rgba(255,255,255,0.18); }
+
+  .row-actions{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:16px;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  .char-count{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+  }
+
+  button.analyze{
+    font-family:'Special Elite', monospace;
+    font-size:1rem;
+    letter-spacing:0.06em;
+    background:var(--ink);
+    color:var(--paper);
+    border:2px solid var(--ink);
+    padding:12px 26px;
+    cursor:pointer;
+    position:relative;
+    transition:transform 0.15s ease, background 0.15s ease;
+  }
+  button.analyze:hover{ background:var(--stamp-red); border-color:var(--stamp-red); }
+  button.analyze:active{ transform:translateY(1px); }
+  button.analyze:focus-visible{ outline:3px solid var(--stamp-amber); outline-offset:2px; }
+
+  button.clear-btn{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    background:transparent;
+    border:1px solid var(--rule);
+    color:var(--ink-soft);
+    padding:10px 14px;
+    cursor:pointer;
+  }
+  button.clear-btn:hover{ border-color:var(--ink); color:var(--ink); }
+  button.clear-btn:focus-visible{ outline:2px solid var(--stamp-amber); outline-offset:2px; }
+
+  /* ===== Result document ===== */
+  .result-wrap{
+    margin-top:34px;
+    display:none;
+  }
+  .result-wrap.show{ display:block; animation:fadein 0.4s ease; }
+  @keyframes fadein{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+
+  .doc-card{
+    position:relative;
+    background:#f1ecdf;
+    border:1px solid var(--rule);
+    padding:30px 26px 26px;
+    box-shadow:0 14px 30px -20px rgba(0,0,0,0.55);
+    overflow:hidden;
+  }
+  .doc-card::after{ /* pushpin */
+    content:"";
+    position:absolute;
+    top:10px; left:50%;
+    width:14px; height:14px;
+    background:radial-gradient(circle at 35% 30%, #d4534a, #7a1f1a 70%);
+    border-radius:50%;
+    transform:translateX(-50%);
+    box-shadow:0 2px 3px rgba(0,0,0,0.4);
+  }
+
+  .doc-meta{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    display:flex;
+    justify-content:space-between;
+    border-bottom:1px dashed var(--rule);
+    padding-bottom:10px;
+    margin-bottom:16px;
+  }
+
+  .doc-text{
+    font-size:1rem;
+    line-height:1.8;
+    white-space:pre-wrap;
+    max-height:280px;
+    overflow-y:auto;
+    padding-right:6px;
+  }
+  .doc-text mark{
+    border-radius:2px;
+    padding:0 2px;
+    box-decoration-break:clone;
+    -webkit-box-decoration-break:clone;
+  }
+  .m-caps{ background:var(--mark-caps); }
+  .m-trigger{ background:var(--mark-trigger); text-decoration:underline; text-decoration-color:var(--stamp-red); text-decoration-thickness:1.5px;}
+  .m-good{ background:var(--mark-good); }
+
+  .stamp{
+    position:absolute;
+    right:24px;
+    bottom:18px;
+    font-family:'Special Elite', monospace;
+    font-size:1.6rem;
+    letter-spacing:0.06em;
+    padding:10px 20px;
+    border:4px double;
+    border-radius:4px;
+    transform:rotate(-9deg);
+    opacity:0.92;
+    mix-blend-mode:multiply;
+    pointer-events:none;
+    text-align:center;
+    line-height:1.15;
+  }
+  .stamp small{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.55rem;
+    letter-spacing:0.15em;
+    margin-top:4px;
+    opacity:0.85;
+  }
+  .stamp.red{ color:var(--stamp-red); border-color:var(--stamp-red); }
+  .stamp.amber{ color:var(--stamp-amber); border-color:var(--stamp-amber); }
+  .stamp.green{ color:var(--stamp-green); border-color:var(--stamp-green); }
+
+  /* ===== Gauge + evidence ===== */
+  .analysis-grid{
+    display:grid;
+    grid-template-columns: 200px 1fr;
+    gap:28px;
+    margin-top:26px;
+    align-items:start;
+  }
+  @media (max-width:620px){
+    .analysis-grid{ grid-template-columns:1fr; }
+  }
+
+  .gauge-box{
+    text-align:center;
+  }
+  .gauge-score{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:2rem;
+    font-weight:600;
+    margin-top:6px;
+  }
+  .gauge-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-top:2px;
+  }
+
+  .evidence-title{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin:0 0 12px;
+  }
+  ul.evidence-list{
+    list-style:none;
+    margin:0; padding:0;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  ul.evidence-list li{
+    display:flex;
+    gap:12px;
+    align-items:flex-start;
+    font-size:0.94rem;
+    line-height:1.5;
+  }
+  .tag{
+    flex-shrink:0;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    font-weight:600;
+    padding:2px 6px;
+    border-radius:2px;
+    color:#fff;
+    margin-top:3px;
+  }
+  .tag.risk{ background:var(--stamp-red); }
+  .tag.warn{ background:var(--stamp-amber); }
+  .tag.ok{ background:var(--stamp-green); }
+
+  .empty-evidence{
+    font-style:italic;
+    color:var(--ink-soft);
+    font-size:0.92rem;
+  }
+
+  /* ===== Disclaimer ===== */
+  .disclaimer{
+    margin-top:22px;
+    padding:16px 18px;
+    background:rgba(0,0,0,0.03);
+    border-left:3px solid var(--ink-soft);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    line-height:1.6;
+    color:var(--ink-soft);
+  }
+  .disclaimer strong{ color:var(--ink); }
+
+  footer{
+    max-width:760px;
+    margin:50px auto 0;
+    padding:20px 24px 0;
+    border-top:1px solid var(--rule);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+</style>
+</head>
+<body>
+
+  <div class="case-bar">
+    <span>DOSSIÊ Nº <span id="caseNumber">0000</span></span>
+    <span class="dim">ANÁLISE HEURÍSTICA DE TEXTO — NÃO É VEREDITO OFICIAL</span>
+  </div>
+
+  <header>
+    <div class="brand-row">
+      <h1>VERIFIQ</h1>
+      <span class="stamp-mini">CONFIDENCIAL</span>
+    </div>
+    <p class="subtitle">
+      Cole abaixo um texto de notícia, print ou mensagem de WhatsApp. O VERIFIQ examina
+      sinais linguísticos comuns em desinformação — não confirma fatos, apenas aponta
+      onde vale a pena desconfiar.
+    </p>
+  </header>
+
+  <main>
+    <section class="sheet">
+      <label class="field-label" for="newsInput">Texto para análise</label>
+      <textarea id="newsInput" placeholder="Cole aqui o texto completo da notícia ou mensagem..."></textarea>
+      <div class="row-actions">
+        <span class="char-count"><span id="charCount">0</span> caracteres</span>
+        <div style="display:flex; gap:10px;">
+          <button class="clear-btn" id="clearBtn" type="button">LIMPAR</button>
+          <button class="analyze" id="analyzeBtn" type="button">ANALISAR TEXTO</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="result-wrap" id="resultWrap">
+      <div class="doc-card">
+        <div class="doc-meta">
+          <span>REGISTRO: <span id="docTime">--:--</span></span>
+          <span id="docWordCount">0 palavras</span>
+        </div>
+        <div class="doc-text" id="docText"></div>
+        <div class="stamp" id="stampEl">VERIFICADO<small>verifiq · análise automática</small></div>
+      </div>
+
+      <div class="analysis-grid">
+        <div class="gauge-box">
+          <svg viewBox="0 0 160 100" width="180" height="115" aria-hidden="true">
+            <path d="M 15 90 A 65 65 0 0 1 145 90" fill="none" stroke="#cfc6ac" stroke-width="14" stroke-linecap="round"/>
+            <path id="gaugeArc" d="M 15 90 A 65 65 0 0 1 145 90" fill="none" stroke="var(--stamp-red)" stroke-width="14" stroke-linecap="round"
+                  stroke-dasharray="204" stroke-dashoffset="204"/>
+            <circle id="needleBase" cx="80" cy="90" r="4" fill="var(--ink)"/>
+            <line id="needle" x1="80" y1="90" x2="80" y2="35" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <div class="gauge-score" id="gaugeScore">--</div>
+          <div class="gauge-label">Índice de confiança</div>
+        </div>
+
+        <div>
+          <p class="evidence-title">Sinais encontrados no texto</p>
+          <ul class="evidence-list" id="evidenceList"></ul>
+        </div>
+      </div>
+
+      <div class="disclaimer">
+        <strong>Importante:</strong> este índice é gerado por regras linguísticas (caixa alta, apelo emocional,
+        ausência de fonte, etc.) e não verifica fatos. Para checagem factual real, consulte agências
+        especializadas como Aos Fatos, Agência Lupa, Comprova ou Fato ou Fake antes de formar sua opinião
+        ou compartilhar o conteúdo.
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span>VERIFIQ · protótipo educativo</span>
+    <span>sinais ≠ prova · desconfie, depois confira</span>
+  </footer>
+
+<script>
+(function(){
+  const input = document.getElementById('newsInput');
+  const charCount = document.getElementById('charCount');
+  const analyzeBtn = document.getElementById('analyzeBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const resultWrap = document.getElementById('resultWrap');
+  const docText = document.getElementById('docText');
+  const docTime = document.getElementById('docTime');
+  const docWordCount = document.getElementById('docWordCount');
+  const stampEl = document.getElementById('stampEl');
+  const gaugeArc = document.getElementById('gaugeArc');
+  const gaugeScore = document.getElementById('gaugeScore');
+  const needle = document.getElementById('needle');
+  const evidenceList = document.getElementById('evidenceList');
+  const caseNumber = document.getElementById('caseNumber');
+
+  caseNumber.textContent = String(Math.floor(Math.random()*9000)+1000);
+
+  input.addEventListener('input', () => {
+    charCount.textContent = input.value.length;
+  });
+
+  clearBtn.addEventListener('click', () => {
+    input.value = '';
+    charCount.textContent = '0';
+    resultWrap.classList.remove('show');
+  });
+
+  // ---- Word lists (PT-BR heuristics) ----
+  const triggerPhrases = [
+    'urgente', 'bomba', 'atenção', 'compartilhe antes que apaguem', 'compartilhe agora',
+    'mídia esconde', 'a mídia não mostra', 'ninguém está falando sobre isso',
+    'eles não querem que você saiba', 'você não vai acreditar', 'chocante',
+    'revoltante', 'inacreditável', 'verdade escondida', 'censurado', 'apagando as provas',
+    'antes que seja removido', 'exclusivo', 'chocou o brasil', 'ninguém te contou',
+    'acabou de vazar', 'vazou agora'
+  ];
+
+  const goodSignals = [
+    'segundo o', 'segundo a', 'de acordo com', 'informou a', 'informou o',
+    'fonte:', 'confirmou em nota', 'em entrevista a', 'dados do ibge',
+    'de acordo com dados', 'nota oficial', 'g1', 'folha de s.paulo', 'estadão',
+    'agência brasil', 'reuters', 'bbc news brasil', 'uol', 'cnn brasil', 'aos fatos',
+    'agência lupa', 'comprova'
+  ];
+
+  function escapeRegExp(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  function analyze(text){
+    const flags = []; // {type: risk|warn|ok, label}
+    let score = 68; // neutral starting point
+
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    const wordCount = words.length;
+
+    // 1. Excesso de caixa alta
+    const capsWords = words.filter(w => {
+      const letters = w.replace(/[^A-Za-zÀ-ÿ]/g,'');
+      return letters.length >= 4 && letters === letters.toUpperCase() && letters !== letters.toLowerCase();
+    });
+    const capsRatio = wordCount ? capsWords.length / wordCount : 0;
+    if (capsRatio > 0.12){
+      score -= 16;
+      flags.push({type:'risk', label:`Uso excessivo de CAIXA ALTA (${capsWords.length} palavra(s)) — recurso comum para gerar alarme.`});
+    } else if (capsWords.length > 0 && capsRatio > 0.04){
+      score -= 6;
+      flags.push({type:'warn', label:`Algumas palavras em caixa alta (${capsWords.length}) — vale reparar no tom.`});
+    }
+
+    // 2. Pontuação exagerada
+    const exclamSeq = (text.match(/!{2,}/g) || []).length;
+    const questionSeq = (text.match(/\?{2,}/g) || []).length;
+    const totalExclam = (text.match(/!/g) || []).length;
+    if (exclamSeq > 0 || totalExclam >= 4){
+      score -= 12;
+      flags.push({type:'risk', label:'Pontuação exagerada (ex: "!!!") — comum em títulos sensacionalistas.'});
+    }
+    if (questionSeq > 0){
+      score -= 5;
+      flags.push({type:'warn', label:'Sequência de interrogações — tom de suspense artificial.'});
+    }
+
+    // 3. Frases-gatilho de desinformação
+    let triggerHits = [];
+    triggerPhrases.forEach(p => {
+      const re = new RegExp(escapeRegExp(p), 'i');
+      if (re.test(text)) triggerHits.push(p);
+    });
+    if (triggerHits.length){
+      score -= Math.min(30, triggerHits.length * 10);
+      flags.push({type:'risk', label:`Expressões típicas de desinformação encontradas: "${triggerHits.slice(0,3).join('", "')}".`});
+    }
+
+    // 4. Sinais de boa prática jornalística
+    let goodHits = [];
+    goodSignals.forEach(p => {
+      const re = new RegExp(escapeRegExp(p), 'i');
+      if (re.test(text)) goodHits.push(p);
+    });
+    if (goodHits.length){
+      score += Math.min(20, goodHits.length * 7);
+      flags.push({type:'ok', label:`Cita fonte ou veículo identificável ("${goodHits[0]}") — bom sinal de rastreabilidade.`});
+    } else {
+      score -= 10;
+      flags.push({type:'warn', label:'Nenhuma fonte, autor ou veículo citado no texto.'});
+    }
+
+    // 5. Presença de link
+    const hasLink = /(https?:\/\/|www\.)\S+/i.test(text);
+    if (hasLink){
+      score += 4;
+      flags.push({type:'ok', label:'Contém link — permite conferir a origem (verifique se o domínio é confiável).'});
+    }
+
+    // 6. Data mencionada
+    const hasDate = /\b\d{1,2}\s?(de)?\s?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\w*\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/i.test(text);
+    if (!hasDate){
+      score -= 4;
+      flags.push({type:'warn', label:'Não menciona uma data clara — dificulta saber se é notícia recente ou reciclada.'});
+    }
+
+    // 7. Texto muito curto
+    if (wordCount < 12){
+      score -= 8;
+      flags.push({type:'warn', label:'Texto muito curto para uma análise robusta — poucos elementos de contexto.'});
+    }
+
+    // 8. Apelo à emoção / pânico (palavras específicas)
+    const panicWords = ['pânico','caos','tragédia','perigo iminente','risco de morte','todos vão morrer'];
+    let panicHits = panicWords.filter(p => new RegExp(escapeRegExp(p),'i').test(text));
+    if (panicHits.length){
+      score -= 8;
+      flags.push({type:'risk', label:'Linguagem de pânico/catástrofe, projetada para gerar reação emocional imediata.'});
+    }
+
+    score = Math.max(2, Math.min(97, Math.round(score)));
+
+    // Build highlighted HTML
+    let highlighted = escapeHtml(text);
+    capsWords.forEach(w => {
+      if (w.length < 4) return;
+      const re = new RegExp('(^|\\s)(' + escapeRegExp(w) + ')(?=\\s|$|[.,!?])', 'g');
+      highlighted = highlighted.replace(re, (m, pre, word) => `${pre}<mark class="m-caps">${word}</mark>`);
+    });
+    triggerHits.forEach(p => {
+      const re = new RegExp('(' + escapeRegExp(p) + ')', 'gi');
+      highlighted = highlighted.replace(re, '<mark class="m-trigger">$1</mark>');
+    });
+    goodHits.forEach(p => {
+      const re = new RegExp('(' + escapeRegExp(p) + ')', 'gi');
+      highlighted = highlighted.replace(re, '<mark class="m-good">$1</mark>');
+    });
+
+    return { score, flags, highlighted, wordCount };
+  }
+
+  function escapeHtml(s){
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function verdictFromScore(score){
+    if (score >= 70) return { text:'CONFIÁVEL', cls:'green' };
+    if (score >= 40) return { text:'SUSPEITO', cls:'amber' };
+    return { text:'PROVÁVEL FALSO', cls:'red' };
+  }
+
+  analyzeBtn.addEventListener('click', () => {
+    const text = input.value.trim();
+    if (!text){
+      input.focus();
+      return;
+    }
+    const { score, flags, highlighted, wordCount } = analyze(text);
+    const verdict = verdictFromScore(score);
+
+    docText.innerHTML = highlighted;
+    docTime.textContent = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+    docWordCount.textContent = `${wordCount} palavra${wordCount === 1 ? '' : 's'}`;
+
+    stampEl.className = 'stamp ' + verdict.cls;
+    stampEl.innerHTML = `${verdict.text}<small>verifiq · análise automática</small>`;
+
+    // Gauge: arc length 204, dashoffset from 204 (0%) to 0 (100%)
+    const offset = 204 - (204 * score / 100);
+    gaugeArc.style.stroke = verdict.cls === 'green' ? 'var(--stamp-green)' : verdict.cls === 'amber' ? 'var(--stamp-amber)' : 'var(--stamp-red)';
+    gaugeArc.style.strokeDashoffset = offset;
+    gaugeScore.textContent = score;
+    gaugeScore.style.color = gaugeArc.style.stroke;
+
+    // Needle rotation: 0 -> -85deg (left/low), 100 -> +85deg (right/high)
+    const angle = -85 + (170 * score / 100);
+    needle.setAttribute('transform', `rotate(${angle} 80 90)`);
+
+    evidenceList.innerHTML = '';
+    if (flags.length === 0){
+      evidenceList.innerHTML = '<li class="empty-evidence">Nenhum sinal relevante detectado neste texto.</li>';
+    } else {
+      flags.forEach(f => {
+        const li = document.createElement('li');
+        const tagClass = f.type === 'risk' ? 'risk' : f.type === 'warn' ? 'warn' : 'ok';
+        const tagLabel = f.type === 'risk' ? 'RISCO' : f.type === 'warn' ? 'ATENÇÃO' : 'BOM SINAL';
+        li.innerHTML = `<span class="tag ${tagClass}">${tagLabel}</span><span>${f.label}</span>`;
+        evidenceList.appendChild(li);
+      });
+    }
+
+    resultWrap.classList.add('show');
+    resultWrap.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+
+  // Allow Ctrl+Enter to submit
+  input.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){
+      analyzeBtn.click();
+    }
+  });
+})();
+</script>
+</body>
+</html>
